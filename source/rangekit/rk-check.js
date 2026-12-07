@@ -123,10 +123,11 @@ const shotIdx = process.argv.indexOf('--shots'); const shots = shotIdx > 0 ? pro
   const noKind = await p.evaluate(() => [...new Set(Object.values(COURSE.labs).map(L => L.kind || 'net'))].filter(k => !(window.LAB_KINDS && window.LAB_KINDS[k])));
   noKind.forEach(k => flowFail.push('no renderer for lab kind "' + k + '" (add it to LAB_KINDS)'));
   // every match/order/calc lab: opens without errors, shows a Check button; match labs complete with their own answers
-  const pbqIds = await p.evaluate(() => Object.keys(COURSE.labs).filter(k => ['match', 'order', 'calc'].indexOf(COURSE.labs[k].kind) >= 0));
-  for (const id of pbqIds) {
+  const pbqIds = await p.evaluate(() => { const use = {}; COURSE.stages.forEach(s => (s.labs || []).forEach(l => { if (!use[l]) use[l] = s.id; })); return Object.keys(COURSE.labs).filter(k => use[k] && ['match', 'order', 'calc'].indexOf(COURSE.labs[k].kind) >= 0).map(k => [k, use[k]]); });
+  await p.evaluate(() => { COURSE.stages.forEach(s => { ENGINE.st(s.id).passed = true; }); ENGINE.persist(); });
+  for (const [id, sid] of pbqIds) {
     const nErr = errs.length;
-    await p.evaluate(id => { location.hash = '#lab/' + id; }, id); await p.waitForTimeout(120);
+    await p.evaluate(([id, sid]) => { location.hash = '#lab/' + id + '/' + sid; }, [id, sid]); await p.waitForTimeout(120);
     if (errs.length > nErr) { flowFail.push('lab ' + id + ' threw while rendering'); continue; }
     if (!(await p.$('#chk'))) { flowFail.push('lab ' + id + ' did not render a Check button'); continue; }
     if (await p.evaluate(id => COURSE.labs[id].kind === 'match', id)) {
